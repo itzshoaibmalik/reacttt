@@ -19,30 +19,93 @@ export function SignupModal({ isOpen, onClose, onSwitchToLogin }) {
     return () => document.body.classList.remove('no-scroll')
   }, [isOpen])
 
+  // Handle ESC key to close modal
+  useEffect(() => {
+    const handleEscape = (e) => {
+      if (e.key === 'Escape' && isOpen) {
+        onClose()
+      }
+    }
+    if (isOpen) {
+      document.addEventListener('keydown', handleEscape)
+      return () => document.removeEventListener('keydown', handleEscape)
+    }
+  }, [isOpen, onClose])
+
+  const validatePassword = (password) => {
+    if (password.length < 6) {
+      return 'Password must be at least 6 characters long'
+    }
+    if (!/(?=.*[a-z])/.test(password)) {
+      return 'Password must contain at least one lowercase letter'
+    }
+    if (!/(?=.*[A-Z])/.test(password)) {
+      return 'Password must contain at least one uppercase letter'
+    }
+    if (!/(?=.*\d)/.test(password)) {
+      return 'Password must contain at least one number'
+    }
+    return null
+  }
+
   const handleSubmit = (e) => {
     e.preventDefault()
+    
+    // Validate terms acceptance
     if (!formData.terms) {
       setFeedback('⚠️ Please accept the terms and conditions')
       return
     }
-    
-    // Store user data in localStorage
-    const userData = {
-      name: formData.fullName,
-      email: formData.email,
-      travelStyle: formData.travelStyle,
-      joinedDate: new Date().toISOString(),
-      bookings: [],
-      wishlist: []
+
+    // Validate email format
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!emailRegex.test(formData.email)) {
+      setFeedback('⚠️ Please enter a valid email address')
+      return
+    }
+
+    // Validate password strength
+    const passwordError = validatePassword(formData.password)
+    if (passwordError) {
+      setFeedback(`⚠️ ${passwordError}`)
+      return
+    }
+
+    // Validate full name
+    if (formData.fullName.trim().length < 2) {
+      setFeedback('⚠️ Please enter your full name')
+      return
     }
     
-    localStorage.setItem('user', JSON.stringify(userData))
-    localStorage.setItem('userEmail', formData.email)
-    
-    setFeedback('✓ Account created successfully! Welcome to BeyondTheHorizon!')
-    setTimeout(() => {
-      window.location.reload()
-    }, 1500)
+    try {
+      // Check if user already exists
+      const existingEmail = localStorage.getItem('userEmail')
+      if (existingEmail === formData.email) {
+        setFeedback('⚠️ An account with this email already exists. Please sign in instead.')
+        return
+      }
+
+      // Store user data in localStorage
+      const userData = {
+        name: formData.fullName.trim(),
+        email: formData.email.toLowerCase().trim(),
+        travelStyle: formData.travelStyle,
+        joinedDate: new Date().toISOString(),
+        bookings: [],
+        wishlist: []
+      }
+      
+      localStorage.setItem('user', JSON.stringify(userData))
+      localStorage.setItem('userEmail', formData.email.toLowerCase().trim())
+      
+      setFeedback('✓ Account created successfully! Welcome to BeyondTheHorizon!')
+      setTimeout(() => {
+        window.location.reload()
+      }, 1500)
+    } catch (err) {
+      console.error('Error creating account:', err)
+      setFeedback('⚠️ An error occurred. Please try again.')
+    }
   }
 
   if (!isOpen) return null
@@ -154,34 +217,64 @@ export function LoginModal({ isOpen, onClose, onSwitchToSignup }) {
     return () => document.body.classList.remove('no-scroll')
   }, [isOpen])
 
+  // Handle ESC key to close modal
+  useEffect(() => {
+    const handleEscape = (e) => {
+      if (e.key === 'Escape' && isOpen) {
+        onClose()
+      }
+    }
+    if (isOpen) {
+      document.addEventListener('keydown', handleEscape)
+      return () => document.removeEventListener('keydown', handleEscape)
+    }
+  }, [isOpen, onClose])
+
   const handleSubmit = (e) => {
     e.preventDefault()
     
-    // Check if user exists in localStorage
-    const storedEmail = localStorage.getItem('userEmail')
-    const storedUser = localStorage.getItem('user')
+    // Validate email format
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!emailRegex.test(formData.email)) {
+      setFeedback('⚠️ Please enter a valid email address')
+      return
+    }
+
+    // Validate password
+    if (formData.password.length < 6) {
+      setFeedback('⚠️ Password must be at least 6 characters long')
+      return
+    }
     
-    if (storedEmail === formData.email && storedUser) {
-      setFeedback('✓ Signed in successfully! Welcome back!')
-      setTimeout(() => {
-        window.location.reload()
-      }, 1000)
-    } else {
-      // Create new user if not exists
-      const userData = {
-        name: formData.email.split('@')[0],
-        email: formData.email,
-        travelStyle: 'adventure',
-        joinedDate: new Date().toISOString(),
-        bookings: [],
-        wishlist: []
+    try {
+      // Check if user exists in localStorage
+      const storedEmail = localStorage.getItem('userEmail')
+      const storedUser = localStorage.getItem('user')
+      
+      if (storedEmail && storedEmail.toLowerCase() === formData.email.toLowerCase()) {
+        if (storedUser) {
+          try {
+            const userData = JSON.parse(storedUser)
+            // In a real app, you would verify the password here
+            // For now, we just check if the email exists
+            setFeedback('✓ Signed in successfully! Welcome back!')
+            setTimeout(() => {
+              window.location.reload()
+            }, 1000)
+          } catch (err) {
+            console.error('Error parsing user data:', err)
+            setFeedback('⚠️ Error reading account data. Please try signing up again.')
+          }
+        } else {
+          setFeedback('⚠️ Account data not found. Please sign up first.')
+        }
+      } else {
+        // User doesn't exist - prompt to sign up
+        setFeedback('⚠️ No account found with this email. Please sign up first.')
       }
-      localStorage.setItem('user', JSON.stringify(userData))
-      localStorage.setItem('userEmail', formData.email)
-      setFeedback('✓ Signed in successfully!')
-      setTimeout(() => {
-        window.location.reload()
-      }, 1000)
+    } catch (err) {
+      console.error('Error during login:', err)
+      setFeedback('⚠️ An error occurred. Please try again.')
     }
   }
 

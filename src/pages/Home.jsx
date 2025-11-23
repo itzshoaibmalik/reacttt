@@ -57,7 +57,7 @@ export default function Home({ onBookingOpen, onSignupOpen }) {
     <>
       <Hero onBookingOpen={onBookingOpen} onSignupOpen={onSignupOpen} />
 
-      <main>
+      <main id="main-content">
         {/* Stats moved to top */}
         <section className="section stats is-visible">
           <div className="stat">
